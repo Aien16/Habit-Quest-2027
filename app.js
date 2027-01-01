@@ -299,10 +299,11 @@ const dmeter=()=>{const D=disc();return `<div class="dm"><div class="hz"><span c
 const SEG=(items,cur,fn)=>`<div class="sg" style="--n:${items.length}"><span class="sgp" style="transform:translateX(${Math.max(0,items.findIndex(x=>x[0]===cur))*100}%)"></span>${items.map(x=>`<button class="sgb ${x[0]===cur?'on':''}" onclick="${fn}('${x[0]}')">${x[1]}</button>`).join('')}</div>`;
 let rtT=null,bt='b',mt='s',xd=null,showStats=false;
 const rtDef=()=>{const h=new Date().getHours();return h<12?'am':h>=18?'pm':'any'},swapIn=()=>{const e=document.querySelector('.swap');if(e)ani(e)};
-function setRt(k){rtT=k;edit=false;const s=$('#hl');if(s)s.value=k;render();swapIn()}
+function setRt(k){rtT=k;edit=false;const s=$('#rts');if(s)s.value=k;render();swapIn()}
 function setBt(k){bt=k;render();swapIn()}
 function setMt(k){mt=k;edit=false;render();swapIn()}
-function selDay(i){xd=i;render();swapIn()}
+function selDay(i){xd=i;render();swapIn();const t=$('#xt'),f=$('#xf');if(t)t.value=S.plan[i];if(f)f.value=S.plan[i]==='str'?strIdx(dOf(i))%3:0}
+function libCard(){const g=[['str',0],['str',1],['str',2],['car',0],['rest',0]];return `<div class="card"><h2>All exercises</h2>${g.map(([t,f])=>{const hs=S.habits.filter(h=>h.a==='ex'&&h.dt===t&&(t!=='str'||(h.fo||0)===f));return `<div class="sl"><span>${PLT[t]}${t==='str'?' · '+FOC[f]:''}</span><span class="mu">${hs.length}</span></div>${hs.map(h=>`<div class="rw"><span><b>${esc(h.n)}</b><small>${h.x} XP</small></span><button class="x" onclick="del('${h.id}')" aria-label="Delete">${ic('x',16)}</button></div>`).join('')||'<p class="mu">None yet.</p>'}`}).join('')}</div>`}
 function cycPlan(i){const o=['str','car','rest'];S.plan[i]=o[(o.indexOf(S.plan[i])+1)%3];save();render()}
 function toggleStats(){showStats=!showStats;render()}
 const doneToday=h=>S.log.some(l=>l.d===today()&&l.h===h.id);
@@ -313,8 +314,13 @@ return `<div class="q c-${h.c} ${on?'on':''}${o.ro?' ro':''}" data-id="${h.id}" 
 /* ---- Today (routines) ---- */
 function prev(id='#hn',pid='#hp'){const n=$(id).value.trim(),p=$(pid);if(!n){p.textContent='XP is set automatically from the activity type.';return}const a=auto(n);
 p.textContent=CN[a.c]+' · '+(a.met?a.label+': '+a.met+' MET × '+a.min+' min':a.rate?a.label+': '+a.rate+' XP per minute × '+a.min+' min':a.label+': flat rate')+' = '+a.xp+' XP'}
-function addHab(kind){const id=kind==='ex'?'#xn':kind==='wk'?'#pn':'#hn',inp=$(id),n=inp.value.trim();if(!n)return;const o={a:kind};if(kind==='ex'){o.dt=$('#xt').value;o.fo=+$('#xf').value}
-S.habits.push(mk('h'+Date.now(),n,kind==='rt'?$('#hl').value:'any',o));save();inp.value='';render()}
+function addHab(kind){const id=kind==='ex'?'#xn':kind==='wk'?'#pn':'#hn',inp=$(id),n=inp.value.trim();if(!n)return;const o={a:kind};
+if(kind==='ex'){o.dt=$('#xt').value;o.fo=+$('#xf').value}
+const h=mk('h'+Date.now(),n,kind==='rt'?($('#rts')||{}).value:'any',o);S.habits.push(h);save();inp.value='';
+if(kind==='rt'){rtT=h.l;toast('Added to '+SLN2[h.l])}
+else if(kind==='ex'){const sel=xd==null?wd(today()):xd,fits=appl(h,dOf(sel)),i=[0,1,2,3,4,5,6].findIndex(k=>appl(h,dOf(k))),where=PLT[h.dt]+' days'+(h.dt==='str'?' · '+FOC[h.fo]:'');
+if(i<0)toast('Saved to '+where+', but no day in your plan matches yet.');else{if(!fits)xd=i;toast('Added to '+where+(fits?'':'. Showing '+DAYN[i]))}}
+render();swapIn()}
 
 /* ---- Train ---- */
 const wkStart=()=>weekId(today()),dOf=i=>addDays(wkStart(),i);
@@ -425,7 +431,7 @@ ${sleepMini()}
 ${S.hq?'':SEG([['am','Morning '+cnt('am')],['pm','Night '+cnt('pm')],['any','Anytime '+cnt('any')]],cur,'setRt')}
 <div class="swap">${S.hq?qsum(T2,done):list.length?list.map(h=>rowHTML(h,done.has(h.id),td.find(l=>l.h===h.id),{slot:SLN2[h.l]})).join(''):'<p class="mu">No routines here yet. Add one below.</p>'}</div>
 ${S.hq?'':`<div class="qx"><div class="f"><input id="hn" placeholder="New routine, e.g. Read for 10 minutes" oninput="prev('#hn','#hp')" aria-label="Routine name"></div>
-<div class="f"><select id="hl" aria-label="When"><option value="am"${cur==='am'?' selected':''}>Morning</option><option value="pm"${cur==='pm'?' selected':''}>Night</option><option value="any"${cur==='any'?' selected':''}>Anytime</option></select><button class="btn" onclick="addHab('rt')">Add routine</button></div>
+<div class="f"><select id="rts" aria-label="When"><option value="am"${cur==='am'?' selected':''}>Morning</option><option value="pm"${cur==='pm'?' selected':''}>Night</option><option value="any"${cur==='any'?' selected':''}>Anytime</option></select><button class="btn" onclick="addHab('rt')">Add routine</button></div>
 <p class="mu" id="hp" style="margin-top:8px">XP is set automatically from the activity type.</p>
 <div class="f"><button class="btn ghost" onclick="edit=!edit;render()">${edit?'Done editing':'Edit routines'}</button></div></div>`}</div>
 <div class="card od ${S.od?'on':''}"><div class="odh"><span class="odi">${ic('bolt')}</span><div style="flex:1"><b>Overdrive</b><div class="mu">${burnt()?'Locked until your stress drops. XP is halved while you are burned out.':S.od&&S.oda===today()?'On automatically because you are on a roll. Earn 2× XP; each quest adds 25 stress.':'Earn 2× XP, but each quest adds 25 stress. Recovery quests remove 15.'}</div></div><button class="sw" onclick="setOd()" ${burnt()?'disabled':''} aria-pressed="${S.od}" aria-label="Toggle Overdrive"><i></i></button></div>
@@ -439,7 +445,7 @@ const trn=[0,1,2,3,4,5,6].filter(i=>S.plan[i]!=='rest'),dn=trn.filter(i=>dayDone
 return `<div class="card"><div class="qh"><h2>Training week</h2><span class="mu">${dn} of ${trn.length} training days done</span></div>
 <div class="wstrip">${DAYN.map((n,i)=>`<button class="wdc ${i===sel?'sel':''} ${dOf(i)===t?'tdy':''}" onclick="${edit?`cycPlan(${i})`:`selDay(${i})`}" aria-label="${n}: ${PLT[S.plan[i]]}"><small>${n}</small>${ic(PLI[S.plan[i]],18)}<i class="${dayDone(dOf(i))||(S.plan[i]==='rest'&&dOf(i)<t)?'ok':''}"></i></button>`).join('')}</div>
 <p class="mu">${cnt.str} strength · ${cnt.car} cardio · ${cnt.rest} rest. ${cnt.str===3&&cnt.car===2&&cnt.rest===2?'That is the recommended split.':'Recommended: 3 strength, 2 cardio and 2 rest days.'}${edit?' Tap a day to change its type.':''}</p></div>
-<div class="card"><div class="qh"><h2>${PLT[ty]} day${ty==='str'?' · '+FOC[strIdx(sd)%3]:''}</h2><span class="mu">${nd}/${list.length} done</span></div>
+<div class="card"><div class="qh"><h2>${PLT[ty]} day${ty==='str'?' · '+FOC[strIdx(sd)%3]:''}</h2><span class="mu">${list.length?nd+'/'+list.length+' done':'none scheduled'}</span></div>
 ${isT||S.hq?'':`<p class="mu" style="margin-bottom:8px">This is a preview. Open the day itself to log it.</p>`}
 <div class="swap">${S.hq?qsum(list,ids):list.length?list.map(h=>rowHTML(h,ids.has(h.id),ents.find(l=>l.h===h.id),{ro:!isT,sub:muscles(h.n).filter(p=>p!=='heart').map(p=>PARTS[p].n).slice(0,3).join(', ')+(muscles(h.n).includes('heart')?' · Heart':'')})).join(''):'<p class="mu">No exercises for this day. Add one below.</p>'}</div>
 ${ty==='rest'&&!S.hq?'<p class="mu" style="margin-top:6px">Rest days count toward your Exercise pillar, so recovery never breaks your streak.</p>':''}</div>
@@ -449,8 +455,8 @@ ${ty==='rest'&&!S.hq?'<p class="mu" style="margin-top:6px">Rest days count towar
 ${Object.keys(tdp).length?Object.keys(tdp).map(p=>`<div class="bn"><b>${PARTS[p].n}</b><span class="mu">${PARTS[p].b}</span></div>`).join(''):'<p class="mu" style="text-align:center;margin-top:6px">Complete an exercise to light up the muscles it works.</p>'}</div>
 ${S.hq?'':`<div class="card qx"><h2>Plan and exercises</h2><div class="f" style="margin-top:0"><button class="btn ghost" onclick="edit=!edit;render()">${edit?'Done editing':'Edit plan and exercises'}</button></div>
 <div class="f"><input id="xn" placeholder="New exercise, e.g. 15 sit-ups" oninput="prev('#xn','#xp')" aria-label="Exercise name"></div>
-<div class="f"><select id="xt" aria-label="Day type"><option value="str">Strength</option><option value="car">Cardio</option><option value="rest">Rest</option></select><select id="xf" aria-label="Strength focus"><option value="0">Upper body</option><option value="1">Lower body</option><option value="2">Core</option></select></div>
-<div class="f"><button class="btn" onclick="addHab('ex')">Add exercise</button></div><p class="mu" id="xp" style="margin-top:8px">The focus only applies to strength days.</p></div>`}`}
+<div class="f"><select id="xt" aria-label="Day type"><option value="str"${ty==='str'?' selected':''}>Strength</option><option value="car"${ty==='car'?' selected':''}>Cardio</option><option value="rest"${ty==='rest'?' selected':''}>Rest</option></select><select id="xf" aria-label="Strength focus">${FOC.map((f,k)=>`<option value="${k}"${ty==='str'&&strIdx(sd)%3===k?' selected':''}>${f}</option>`).join('')}</select></div>
+<div class="f"><button class="btn" onclick="addHab('ex')">Add exercise</button></div><p class="mu" id="xp" style="margin-top:8px">The focus only applies to strength days. New exercises start on the day you are viewing.</p></div>`}${edit&&!S.hq?libCard():''}`}
 
 /* ---- Save: interactive calendar ---- */
 let svm=null;const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
